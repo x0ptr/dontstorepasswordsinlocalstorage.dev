@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Don’t Store Passwords in localStorage</title>
+  <meta name="description" content="A meme-heavy PSA for developers: don't put secrets in localStorage (or sessionStorage, or IndexedDB, or anywhere client-side)." />
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --fg: #e6edf3;
+      --muted: #9aa6b2;
+      --accent: #7cffe9;
+      --accent-2: #ff7cc8;
+      --card: #0f141b;
+      --ok: #9cff7c;
+      --bad: #ff7c7c;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f7fbff;
+        --fg: #0f1720;
+        --muted: #475569;
+        --accent: #0ea5e9;
+        --accent-2: #ef4444;
+        --card: #ffffff;
+        --ok: #16a34a;
+        --bad: #dc2626;
+      }
+      .code { box-shadow: 0 8px 30px rgba(2, 6, 23, 0.08); }
+    }
+
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font: 16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;
+      color: var(--fg);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(124,255,233,0.12), transparent 60%),
+        radial-gradient(800px 400px at 110% 10%, rgba(255,124,200,0.12), transparent 60%),
+        var(--bg);
+    }
+
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 5rem 1.25rem 3rem; }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+
+    .big {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 0.95;
+      margin: 0 auto 0.75rem;
+      text-transform: uppercase;
+      font-size: clamp(2.8rem, 6vw + 1rem, 7rem);
+      position: relative;
+      display: inline-block;
+    }
+
+    /* Meme-y glitch effect */
+    .glitch {
+      position: relative;
+    }
+    .glitch::before,
+    .glitch::after {
+      content: attr(data-text);
+      position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+      overflow: hidden; pointer-events: none;
+      mix-blend-mode: lighten; opacity: 0.8;
+    }
+    .glitch::before { transform: translate(2px,0); color: var(--accent); clip-path: inset(0 0 55% 0); }
+    .glitch::after  { transform: translate(-2px,0); color: var(--accent-2); clip-path: inset(45% 0 0 0); }
+    @keyframes jitter {
+      0% { transform: translate(0,0); }
+      20% { transform: translate(0.4px,-0.4px); }
+      40% { transform: translate(-0.6px,0.4px); }
+      60% { transform: translate(0.6px,0.6px); }
+      80% { transform: translate(-0.4px,-0.4px); }
+      100% { transform: translate(0,0); }
+    }
+    .glitch { animation: jitter 800ms infinite steps(2,end); }
+
+    .sub {
+      font-size: clamp(1.05rem, 1.2vw + 0.6rem, 1.35rem);
+      color: var(--muted);
+      margin: 0 auto 2.25rem;
+      max-width: 60ch;
+    }
+
+    .actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-bottom: 2.5rem; }
+    .btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: 0; color: #0b0f14; font-weight: 800; text-transform: uppercase;
+      padding: 0.9rem 1.1rem; border-radius: 999px; cursor: pointer;
+      letter-spacing: 0.02em; transition: transform 120ms ease, filter 120ms ease;
+    }
+    .btn:hover { transform: translateY(-1px); filter: saturate(1.1); }
+    .btn.secondary { background: var(--card); color: var(--fg); outline: 1px solid rgba(255,255,255,0.08); }
+
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+    .card {
+      background: var(--card);
+      border-radius: 1.25rem;
+      padding: 1.1rem 1.1rem 1.25rem;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      white-space: pre-wrap;
+      background: #05070a;
+      color: #e8f0ff;
+      padding: 1rem 1rem 1.1rem;
+      border-radius: 1rem;
+      border: 1px solid rgba(255,255,255,0.08);
+      margin: 0.25rem 0 0.5rem;
+      overflow-x: auto;
+    }
+
+    .list { margin: 0; padding-left: 1rem; }
+    .list li { margin: 0.4rem 0; }
+
+    .badge { font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 6px; }
+    .bad  { background: color-mix(in oklab, var(--bad) 18%, transparent); color: var(--bad); }
+    .good { background: color-mix(in oklab, var(--ok) 18%, transparent);  color: var(--ok); }
+
+    footer { margin-top: 3rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero" aria-labelledby="h1">
+      <h1 id="h1" class="big glitch" data-text="DON'T STORE PASSWORDS IN LOCALSTORAGE">DON'T STORE PASSWORDS IN LOCALSTORAGE</h1>
+      <p class="sub" id="sub">also not in <strong>sessionStorage</strong>, <strong>IndexedDB</strong>, <strong>cookies (non-HttpOnly)</strong>, <strong>your JS bundle</strong>, <strong>HTML comments</strong>, <strong>README.md</strong>, <strong>console.log</strong>, <strong>Slack</strong>, or that <em>post-it on your monitor</em> 📝</p>
+      <div class="actions">
+        <button class="btn" id="more-nos">More ways to say NO</button>
+        <a class="btn secondary" href="#how" role="button">Okay, so… how do I do it right?</a>
+      </div>
+    </header>
+
+    <section class="grid" aria-labelledby="why">
+      <article class="card">
+        <h2 id="why">Why this is cursed <span class="badge bad">client-side secrets</span></h2>
+        <ul class="list">
+          <li>Any JS (yours or a compromised dependency) can read client storage → <em>XSS = instant exfiltration</em>.</li>
+          <li>Tokens/passwords persist across tabs and time; CSP won’t save you from already-exposed secrets.</li>
+          <li>DevTools, extensions, and third-party scripts can access it. 🔓</li>
+          <li>Users share devices, sync browsers, and export profiles. Congrats, your secret is now on tour.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h2>Do this instead <span class="badge good">server-side sessions</span></h2>
+        <div class="code" role="region" aria-label="Example Set-Cookie header">Set-Cookie: session=opaque-session-id;
+  HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=1800</div>
+        <ul class="list">
+          <li>Use <strong>server-managed sessions</strong> with <strong>HttpOnly + Secure + SameSite</strong> cookies.</li>
+          <li>Rotate session IDs on login; expire &amp; revoke on logout. Consider short TTLs.</li>
+          <li>Protect against CSRF (SameSite, double-submit, or synchronizer tokens).</li>
+          <li>Gate sensitive data server-side; treat the client as compromised by default.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h2>Crimes (do not commit)</h2>
+        <div class="code" aria-label="Bad examples">
+// ❌ localStorage
+localStorage.setItem("password", "hunter2");
+
+// ❌ sessionStorage
+sessionStorage.token = jwt;
+
+// ❌ Cookies without HttpOnly
+// document.cookie = "token=" + jwt;
+
+// ❌ In source control
+// const API_KEY = "ABCD-1234-LEAKED";
+        </div>
+        <p><em>Bonus offense:</em> committing secrets to a public repo and adding a sticker that says “No peeking”.</p>
+      </article>
+
+      <article class="card" id="how">
+        <h2>Minimal “do it right” login flow</h2>
+        <div class="code" aria-label="Login flow sketch">
+Client → POST /login (over HTTPS)
+Server → Verify creds → Create session in DB/Redis → Set HttpOnly cookie
+Client → Subsequent requests send cookie automatically
+Server → Authorize per-request based on session → Return data
+Logout → Server deletes session + sets expired cookie
+        </div>
+        <p>Need APIs across subdomains? Use <code>SameSite=None; Secure</code> with strict CORS, and still keep tokens <em>out</em> of JS.</p>
+      </article>
+    </section>
+
+    <section class="card" style="margin-top: 1rem;">
+      <h2>Dev Meme Wall</h2>
+      <ul class="list" id="memes">
+        <li>localStorage ≠ vault 🔒 → 🧺</li>
+        <li>“It’s fine, it’s behind a login.” — famous last words</li>
+        <li>Your threat model called. It says “lol what”.</li>
+        <li>If JS can read it, an attacker can too. 🕵️‍♀️</li>
+        <li>Passwords go in <em>hashes</em> on the server, not in your browser’s pocket.</li>
+      </ul>
+    </section>
+
+    <footer>
+      This is a joke site. The security advice is real. Please hydrate and rotate your secrets. 🧃
+    </footer>
+  </main>
+
+  <script>
+    // Rotate the big line through different NOs for extra meme flavor
+    const h1 = document.querySelector('.big');
+    const sub = document.getElementById('sub');
+    const btn = document.getElementById('more-nos');
+    const lines = [
+      "DON'T STORE PASSWORDS IN LOCALSTORAGE",
+      "DON'T STORE SECRETS IN CLIENT STORAGE",
+      "DON'T PUT TOKENS IN THE FRONTEND",
+      "DON'T FEED localStorage AFTER MIDNIGHT",
+      "JUST DON'T"
+    ];
+    const subs = [
+      "also not in sessionStorage, IndexedDB, cookies (non-HttpOnly), your JS bundle, HTML comments, README.md, console.log, Slack…",
+      "also not in the DOM, the query string, or your 'notes.txt' file on the desktop 🙃",
+      "also not in env.example, screenshot.png, or that one Notion page you swear nobody reads",
+      "also not in service workers, webviews, browser extensions, or vibes"
+    ];
+    let i = 0, j = 0;
+    btn.addEventListener('click', () => {
+      i = (i + 1) % lines.length;
+      j = (j + 1) % subs.length;
+      h1.textContent = lines[i];
+      h1.setAttribute('data-text', lines[i]);
+      sub.innerHTML = subs[j]
+        .replace(/sessionStorage/g, '<strong>sessionStorage</strong>')
+        .replace(/IndexedDB/g, '<strong>IndexedDB</strong>')
+        .replace(/cookies/g, '<strong>cookies</strong>');
+    });
+
+    // Tiny accessibility Easter egg: space toggles as well
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); btn.click(); }
+    });
+  </script>
+</body>
+</html>
